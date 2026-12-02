@@ -5,11 +5,9 @@ on:
     # 每 6 小时跑一次（UTC）。GitHub 的高峰时段可能会延迟几分钟到几十分钟。
     - cron: "17 */6 * * *"
   workflow_dispatch: {}      # 也可以在 Actions 页面手动点“Run workflow”
-  push:
-    branches: [main]         # 改脚本/工作流时跑一次，顺便验证 Pages 部署
 
 permissions:
-  contents: write            # 需要推送提交（main 和 gh-pages）
+  contents: write            # 需要推送提交
 
 concurrency:
   group: update-book
@@ -50,102 +48,3 @@ jobs:
           git add Book.txt
           git commit -m "chore: 更新漫画列表（+${added} 行）"
           git push
-
-      - name: 生成 Pages 站点
-        id: site
-        run: |
-          set -euo pipefail
-          site=_site
-          rm -rf "$site"
-          mkdir -p "$site"
-          cp Book.txt "$site/Book.txt"
-          : > "$site/.nojekyll"
-
-          lines=$(wc -l < Book.txt)
-          last=$(awk '{ if ($1 + 0 > m) m = $1 + 0 } END { print m + 0 }' Book.txt)
-          updated=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')
-          echo "lines=$lines" >> "$GITHUB_OUTPUT"
-          echo "last=$last" >> "$GITHUB_OUTPUT"
-          echo "updated=$updated" >> "$GITHUB_OUTPUT"
-
-          cat > "$site/index.html" <<HTML
-          <!doctype html>
-          <html lang="zh-CN">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>漫画书单 · comic-list</title>
-            <style>
-              :root { color-scheme: light dark; }
-              body {
-                margin: 0; padding: 3rem 1.25rem;
-                font: 16px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-                background: #0f1115; color: #e6e8eb;
-              }
-              main { max-width: 42rem; margin: 0 auto; }
-              h1 { font-size: 1.6rem; margin: 0 0 .4rem; }
-              p.sub { color: #9aa3ad; margin: 0 0 1.75rem; }
-              .card {
-                background: #171a21; border: 1px solid #262b34; border-radius: 12px;
-                padding: 1.1rem 1.25rem; margin-bottom: 1rem;
-              }
-              .stats { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; }
-              .stat b { display: block; font-size: 1.35rem; color: #fff; }
-              .stat span { color: #9aa3ad; font-size: .85rem; }
-              a.button {
-                display: inline-block; padding: .6rem 1rem; border-radius: 8px;
-                background: #2f6feb; color: #fff; text-decoration: none; font-weight: 600;
-              }
-              a.button:hover { background: #3b7bf7; }
-              code {
-                display: block; overflow-x: auto; white-space: pre;
-                background: #0b0d11; border: 1px solid #262b34; border-radius: 8px;
-                padding: .75rem .9rem; color: #cfd6df; margin: .6rem 0 0;
-              }
-              footer { color: #6b7480; font-size: .85rem; margin-top: 2rem; }
-            </style>
-          </head>
-          <body>
-          <main>
-            <h1>漫画书单</h1>
-            <p class="sub">按 id 升序，格式为 <code style="display:inline;padding:.1rem .35rem">id 名字</code>，每 6 小时自动更新。</p>
-
-            <div class="stats">
-              <div class="stat"><b>${lines}</b><span>条目</span></div>
-              <div class="stat"><b>${last}</b><span>最大 id</span></div>
-              <div class="stat"><b>${updated}</b><span>更新时间（北京时间）</span></div>
-            </div>
-
-            <div class="card">
-              <a class="button" href="./Book.txt">下载 Book.txt</a>
-            </div>
-
-            <div class="card">
-              <div>命令行获取：</div>
-              <code>curl -L https://tytysky.github.io/comic-list/Book.txt -o Book.txt</code>
-            </div>
-
-            <footer>
-              数据来源：漫画详情接口按 id 扫描；仓库
-              <a href="https://github.com/tytysky/comic-list" style="color:#7aa2f7">tytysky/comic-list</a>。
-            </footer>
-          </main>
-          </body>
-          </html>
-          HTML
-
-      - name: 发布到 gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd _site
-          git init -q
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -b gh-pages
-          git add -A
-          git commit -qm "deploy: ${{ steps.site.outputs.updated }}（${{ steps.site.outputs.lines }} 条）"
-          git push -f \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            gh-pages
