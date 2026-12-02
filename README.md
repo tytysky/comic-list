@@ -64,15 +64,34 @@ GH_USER=你的用户名 ./push-to-github.sh
 GH_TOKEN=ghp_xxx GH_USER=你的用户名 ./push-to-github.sh
 ```
 
+## 在线访问（GitHub Pages）
+
+每次书单更新后会自动部署到 `gh-pages` 分支，站点地址：
+
+- 网页：<https://tytysky.github.io/comic-list/>
+- 纯文本：<https://tytysky.github.io/comic-list/Book.txt>
+
+```bash
+curl -L https://tytysky.github.io/comic-list/Book.txt -o Book.txt
+```
+
+`github.io` 走的是 GitHub Pages 的 CDN，和 `raw.githubusercontent.com` 是两套链路，
+后者在某些网络下会被重置。
+
+> **首次需要手动开启一次**：仓库 **Settings → Pages → Build and deployment**
+> → Source 选 **Deploy from a branch** → Branch 选 **gh-pages** / **/(root)** → Save。
+> 开启后约 1 分钟站点生效，之后每次更新自动重新发布，不用再管。
+
 ## 自动更新怎么工作
 
 `.github/workflows/update-book.yml`：
 
-1. 每 6 小时（cron `17 */6 * * *`，UTC）触发，也可在 **Actions → update-book → Run workflow** 手动跑；
+1. 每 6 小时（cron `17 */6 * * *`，UTC）触发；改脚本推送到 main 时也会跑一次，也可在 **Actions → update-book → Run workflow** 手动跑；
 2. `APPEND=1 ./fetch_books.sh` 从现有书单最大 id 往前 50 个开始续扫，
    扫到连续 6000 个 404 或请求直接耗尽为止；
 3. 新增条目合并进 `Book.txt`，按 id 排序去重；
-4. 只有 `Book.txt` 真的变化时才 `git commit` + `git push`（用 `GITHUB_TOKEN`，`permissions: contents: write` 已声明）。
+4. 只有 `Book.txt` 真的变化时才 `git commit` + `git push`（用 `GITHUB_TOKEN`，`permissions: contents: write` 已声明）；
+5. 无论书单是否变化，都会生成 `index.html` + `Book.txt` 并强制推送到 `gh-pages`，供 Pages 发布。
 
 每次运行大约 1~3 分钟（取决于新漫画数量），GitHub Actions 免费额度足够。
 
