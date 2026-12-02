@@ -32,7 +32,6 @@ jobs:
           APPEND: "1"
           OUT: Book.txt
           PM: "800"
-          BATCH: "4000"
         run: ./fetch_books.sh
 
       - name: 有变化才提交
